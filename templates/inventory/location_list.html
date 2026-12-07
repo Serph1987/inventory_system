@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Довідник приміщень{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Приміщення та підрозділи</h1>
+        <p class="text-muted small mb-0">Довідник кабінетів для обліку розташування та переміщень</p>
+    </div>
+    <a href="{% url 'location_create' %}" class="btn btn-primary">
+        + Додати приміщення
+    </a>
+</div>
+
+<div class="card content-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Кабінет / Приміщення</th>
+                    <th>Підрозділ</th>
+                    <th class="text-center">Поверх</th>
+                    <th class="text-center">Закріплено об’єктів</th>
+                    <th class="text-end">Дії</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for loc in locations %}
+                    <tr>
+                        <td class="fw-semibold">Каб. {{ loc.room }}</td>
+                        <td>{{ loc.department }}</td>
+                        <td class="text-center">{{ loc.floor }}</td>
+                        <td class="text-center">{{ loc.assets_count }}</td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'location_update' loc.pk %}" class="btn btn-outline-secondary">
+                                    Редагувати
+                                </a>
+                                <a href="{% url 'location_delete' loc.pk %}" class="btn btn-outline-danger">
+                                    Видалити
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            Довідник приміщень порожній.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

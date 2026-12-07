@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Картка {{ asset.inv_no }} — {{ asset.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'asset_list' %}">Реєстр майна</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ asset.inv_no }}</li>
+            </ol>
+        </nav>
+        <h1 class="h3 fw-bold mb-0">{{ asset.name }}</h1>
+    </div>
+
+    {% if user.is_admin_role or user.is_mvo_role %}
+        <div class="d-flex gap-2">
+            <a href="{% url 'asset_update' asset.pk %}" class="btn btn-outline-primary">
+                Редагувати картку
+            </a>
+            {% if asset.status != 'written_off' %}
+                <a href="{% url 'asset_write_off' asset.pk %}" class="btn btn-outline-danger">
+                    Списати
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card content-card p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Облікові реквізити</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-5 text-muted">Інвентарний №</dt>
+                <dd class="col-sm-7 fw-semibold">{{ asset.inv_no }}</dd>
+
+                <dt class="col-sm-5 text-muted">Серійний №</dt>
+                <dd class="col-sm-7">{{ asset.serial_no|default:"—" }}</dd>
+
+                <dt class="col-sm-5 text-muted">Тип обладнання</dt>
+                <dd class="col-sm-7">{{ asset.asset_type.name }} ({{ asset.asset_type.code }})</dd>
+
+                <dt class="col-sm-5 text-muted">Приміщення</dt>
+                <dd class="col-sm-7">
+                    Каб. {{ asset.location.room }}<br>
+                    <span class="text-muted small">{{ asset.location.department }} ({{ asset.location.floor }}-й поверх)</span>
+                </dd>
+
+                <dt class="col-sm-5 text-muted">Відповідальна особа</dt>
+                <dd class="col-sm-7">{{ asset.owner.full_name|default:asset.owner.username }}</dd>
+
+                <dt class="col-sm-5 text-muted">Статус</dt>
+                <dd class="col-sm-7">
+                    {% if asset.status == 'in_use' %}
+                        <span class="badge bg-success">{{ asset.get_status_display }}</span>
+                    {% elif asset.status == 'in_repair' %}
+                        <span class="badge bg-warning text-dark">{{ asset.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ asset.get_status_display }}</span>
+                    {% endif %}
+                </dd>
+
+                <dt class="col-sm-5 text-muted">Первісна вартість</dt>
+                <dd class="col-sm-7 fw-semibold">{{ asset.price|floatformat:2 }} грн</dd>
+
+                <dt class="col-sm-5 text-muted">Дата введення</dt>
+                <dd class="col-sm-7">{{ asset.commissioned_at|date:"d.m.Y" }}</dd>
+
+                <dt class="col-sm-5 text-muted">Примітка</dt>
+                <dd class="col-sm-7 mb-0">{{ asset.note|linebreaksbr|default:"—" }}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card content-card p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Історія переміщень</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Дата і час</th>
+                            <th>Звідки</th>
+                            <th>Куди</th>
+                            <th>Оформив</th>
+                            <th>Примітка</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tr in transfers %}
+                            <tr>
+                                <td class="text-nowrap">{{ tr.moved_at|date:"d.m.Y H:i" }}</td>
+                                <td>Каб. {{ tr.from_location.room }} ({{ tr.from_location.department }})</td>
+                                <td>Каб. {{ tr.to_location.room }} ({{ tr.to_location.department }})</td>
+                                <td>{{ tr.moved_by.full_name|default:tr.moved_by.username }}</td>
+                                <td class="small text-muted">{{ tr.note|default:"—" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    Переміщень цієї матеріальної цінності ще не зафіксовано.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

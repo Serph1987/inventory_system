@@ -115,6 +115,10 @@ STATIC_URL = 'static/'
 
 AUTH_USER_MODEL = 'inventory.User'
 
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'asset_list'
+LOGOUT_REDIRECT_URL = 'login'
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 MAILERS = {
