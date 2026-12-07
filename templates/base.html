@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Облік матеріальних цінностей{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <style>
+        body {
+            background-color: #f4f6f9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+        .app-navbar {
+            background-color: #1b365d;
+        }
+        main {
+            flex: 1;
+        }
+        .stat-card {
+            border: none;
+            border-radius: 0.65rem;
+            box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.06);
+        }
+        .content-card {
+            border: none;
+            border-radius: 0.65rem;
+            box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark app-navbar shadow-sm">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'asset_list' %}">
+            Облік МЦ та оргтехніки
+        </a>
+        {% if user.is_authenticated %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                    aria-controls="mainNavbar" aria-expanded="false" aria-label="Перемкнути навігацію">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNavbar">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'asset_list' %}active{% endif %}"
+                           href="{% url 'asset_list' %}">Реєстр майна</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'transfer_list' %}active{% endif %}"
+                           href="{% url 'transfer_list' %}">Історія переміщень</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if 'report' in request.resolver_match.url_name %}active{% endif %}"
+                           href="{% url 'inventory_report' %}">Інвентаризаційна відомість</a>
+                    </li>
+                    {% if user.is_admin_role %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if 'assettype' in request.resolver_match.url_name %}active{% endif %}"
+                               href="{% url 'assettype_list' %}">Типи обладнання</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if 'location' in request.resolver_match.url_name %}active{% endif %}"
+                               href="{% url 'location_list' %}">Приміщення</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if 'user_' in request.resolver_match.url_name %}active{% endif %}"
+                               href="{% url 'user_list' %}">Користувачі</a>
+                        </li>
+                    {% endif %}
+                </ul>
+                <div class="d-flex align-items-center gap-2 text-white flex-wrap">
+                    <div class="me-2 small text-end">
+                        <div class="fw-semibold" id="current-user-name">
+                            {{ user.full_name|default:user.username }}
+                        </div>
+                        <span class="badge bg-light text-dark" id="current-user-role">
+                            {{ user.get_role_display }}
+                        </span>
+                    </div>
+                    <a href="{% url 'password_change' %}" class="btn btn-outline-light btn-sm">
+                        Пароль
+                    </a>
+                    <form method="post" action="{% url 'logout' %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-warning btn-sm fw-semibold">
+                            Вийти
+                        </button>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</nav>
+
+<main class="container py-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %} alert-dismissible fade show shadow-sm"
+                 role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрити"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="bg-white border-top py-3 mt-auto">
+    <div class="container text-center text-muted small">
+        Система обліку матеріальних цінностей та оргтехніки підрозділу
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"></script>
+</body>
+</html>

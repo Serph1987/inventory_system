@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Історія переміщень майна{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Історія переміщень</h1>
+        <p class="text-muted small mb-0">Журнал усіх переміщень матеріальних цінностей між приміщеннями</p>
+    </div>
+    <form method="get" class="d-flex gap-2">
+        <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm"
+               placeholder="Пошук за інв. №, назвою або приміткою...">
+        <button type="submit" class="btn btn-primary btn-sm">Знайти</button>
+        {% if search_query %}
+            <a href="{% url 'transfer_list' %}" class="btn btn-outline-secondary btn-sm">✕</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="card content-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Дата і час</th>
+                    <th>Інв. номер / Назва</th>
+                    <th>З приміщення</th>
+                    <th>До приміщення</th>
+                    <th>Оформив</th>
+                    <th>Підстава / Примітка</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tr in transfers %}
+                    <tr>
+                        <td class="text-nowrap">{{ tr.moved_at|date:"d.m.Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'asset_detail' tr.asset.pk %}" class="fw-semibold text-decoration-none">
+                                {{ tr.asset.inv_no }}
+                            </a>
+                            <div class="small text-muted">{{ tr.asset.name }}</div>
+                        </td>
+                        <td>
+                            <div>Каб. {{ tr.from_location.room }}</div>
+                            <div class="small text-muted">{{ tr.from_location.department }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-medium">Каб. {{ tr.to_location.room }}</div>
+                            <div class="small text-muted">{{ tr.to_location.department }}</div>
+                        </td>
+                        <td>{{ tr.moved_by.full_name|default:tr.moved_by.username }}</td>
+                        <td class="small">{{ tr.note|default:"—" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            Записів про переміщення ще немає.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if is_paginated %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="text-muted small">
+                Сторінка {{ page_obj.number }} з {{ page_obj.paginator.num_pages }}
+            </span>
+            <nav aria-label="Навігація сторінками журналу переміщень">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                                Попередня
+                            </a>
+                        </li>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
+                                Наступна
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

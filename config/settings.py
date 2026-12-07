@@ -113,7 +113,27 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+AUTH_USER_MODEL = 'inventory.User'
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'asset_list'
+LOGOUT_REDIRECT_URL = 'login'
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'True').lower() in (
+        'true',
+        '1',
+        'yes',
+    )
+    CSRF_COOKIE_SECURE = os.getenv('CSRF_COOKIE_SECURE', 'True').lower() in (
+        'true',
+        '1',
+        'yes',
+    )
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
 
 MAILERS = {
     'default': {

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Редагування {{ form.instance.inv_no }}{% else %}Нова матеріальна цінність{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card content-card p-4">
+            <h1 class="h4 fw-bold mb-3">
+                {% if form.instance.pk %}
+                    Редагування картки: {{ form.instance.inv_no }}
+                {% else %}
+                    Додавання нової матеріальної цінності
+                {% endif %}
+            </h1>
+            <form method="post">
+                {% csrf_token %}
+                {% include "inventory/includes/form_fields.html" %}
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    {% if form.instance.pk %}
+                        <a href="{% url 'asset_detail' form.instance.pk %}" class="btn btn-outline-secondary">
+                            Скасувати
+                        </a>
+                    {% else %}
+                        <a href="{% url 'asset_list' %}" class="btn btn-outline-secondary">
+                            Скасувати
+                        </a>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary">
+                        Зберегти картку
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

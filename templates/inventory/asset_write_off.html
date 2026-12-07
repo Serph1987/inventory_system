@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Списання {{ asset.inv_no }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card content-card p-4">
+            <h1 class="h4 fw-bold text-danger mb-3">Списання матеріальної цінності</h1>
+            <p>
+                Ви збираєтесь перевести об’єкт <strong>[{{ asset.inv_no }}] {{ asset.name }}</strong>
+                у статус <span class="badge bg-secondary">Списано</span>.
+            </p>
+            <div class="alert alert-info small">
+                Об’єкт <strong>не видаляється</strong> з бази даних — його картка та вся історія переміщень зберігаються для аудиту та звітності.
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="id_reason" class="form-label fw-medium">
+                        Підстава списання / № акта (необов’язково)
+                    </label>
+                    <textarea id="id_reason" name="reason" rows="3" class="form-control"
+                              placeholder="Наприклад: Акт списання основних засобів № 14 від 07.12.2026"></textarea>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-outline-secondary">
+                        Скасувати
+                    </a>
+                    <button type="submit" class="btn btn-danger">
+                        Підтвердити списання
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

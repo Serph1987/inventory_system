@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Реєстр матеріальних цінностей{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Реєстр матеріальних цінностей</h1>
+        <p class="text-muted small mb-0">Централізований облік обладнання та оргтехніки підрозділу</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'asset_export' %}?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}format=xlsx"
+           class="btn btn-outline-success">
+            Експорт .xlsx
+        </a>
+        <a href="{% url 'asset_export' %}?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}format=csv"
+           class="btn btn-outline-secondary">
+            Експорт .csv
+        </a>
+        {% if user.is_admin_role or user.is_mvo_role %}
+            <a href="{% url 'asset_create' %}" class="btn btn-primary">
+                + Додати матеріальну цінність
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card p-3">
+            <div class="text-muted small">Усього в реєстрі</div>
+            <div class="fs-4 fw-bold">{{ stats.total }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card p-3">
+            <div class="text-muted small">В експлуатації</div>
+            <div class="fs-4 fw-bold text-success">{{ stats.in_use }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card p-3">
+            <div class="text-muted small">У ремонті</div>
+            <div class="fs-4 fw-bold text-warning">{{ stats.in_repair }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card p-3">
+            <div class="text-muted small">Списано</div>
+            <div class="fs-4 fw-bold text-secondary">{{ stats.written_off }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card content-card p-3 mb-4">
+    <form method="get" action="{% url 'asset_list' %}" class="row g-2 align-items-end">
+        <div class="col-md-4 col-lg-3">
+            <label for="{{ filter_form.q.id_for_label }}" class="form-label small fw-medium mb-1">
+                {{ filter_form.q.label }}
+            </label>
+            {{ filter_form.q }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.location.id_for_label }}" class="form-label small fw-medium mb-1">
+                {{ filter_form.location.label }}
+            </label>
+            {{ filter_form.location }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.asset_type.id_for_label }}" class="form-label small fw-medium mb-1">
+                {{ filter_form.asset_type.label }}
+            </label>
+            {{ filter_form.asset_type }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.status.id_for_label }}" class="form-label small fw-medium mb-1">
+                {{ filter_form.status.label }}
+            </label>
+            {{ filter_form.status }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.owner.id_for_label }}" class="form-label small fw-medium mb-1">
+                МВО
+            </label>
+            {{ filter_form.owner }}
+        </div>
+        <div class="col-md-4 col-lg-1 d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Знайти</button>
+            {% if has_active_filters %}
+                <a href="{% url 'asset_list' %}" class="btn btn-outline-secondary btn-sm" title="Скинути фільтри">✕</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="card content-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Інв. номер</th>
+                    <th>Назва / Серійний №</th>
+                    <th>Тип обладнання</th>
+                    <th>Приміщення</th>
+                    <th>МВО</th>
+                    <th class="text-end">Вартість, грн</th>
+                    <th>Статус</th>
+                    <th class="text-end">Дії</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for asset in assets %}
+                    <tr>
+                        <td class="fw-semibold">
+                            <a href="{% url 'asset_detail' asset.pk %}" class="text-decoration-none">
+                                {{ asset.inv_no }}
+                            </a>
+                        </td>
+                        <td>
+                            <div class="fw-medium">{{ asset.name }}</div>
+                            {% if asset.serial_no %}
+                                <div class="text-muted small">S/N: {{ asset.serial_no }}</div>
+                            {% endif %}
+                        </td>
+                        <td>{{ asset.asset_type.name }}</td>
+                        <td>
+                            <div>Каб. {{ asset.location.room }}</div>
+                            <div class="text-muted small">{{ asset.location.department }}</div>
+                        </td>
+                        <td>{{ asset.owner.full_name|default:asset.owner.username }}</td>
+                        <td class="text-end">{{ asset.price|floatformat:2 }}</td>
+                        <td>
+                            {% if asset.status == 'in_use' %}
+                                <span class="badge bg-success">{{ asset.get_status_display }}</span>
+                            {% elif asset.status == 'in_repair' %}
+                                <span class="badge bg-warning text-dark">{{ asset.get_status_display }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ asset.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-outline-primary">
+                                    Картка
+                                </a>
+                                {% if user.is_admin_role or user.is_mvo_role %}
+                                    {% if asset.status != 'written_off' %}
+                                        <a href="{% url 'asset_transfer' asset.pk %}" class="btn btn-outline-dark">
+                                            Перемістити
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'asset_update' asset.pk %}" class="btn btn-outline-secondary">
+                                        Змінити
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            {% if has_active_filters %}
+                                За обраними параметрами пошуку та фільтрації записів не знайдено.
+                                <div class="mt-2">
+                                    <a href="{% url 'asset_list' %}" class="btn btn-sm btn-outline-secondary">
+                                        Скинути фільтри
+                                    </a>
+                                </div>
+                            {% else %}
+                                У реєстрі поки що немає жодного запису.
+                                {% if user.is_admin_role or user.is_mvo_role %}
+                                    <div class="mt-2">
+                                        <a href="{% url 'asset_create' %}" class="btn btn-sm btn-primary">
+                                            Додати перший об’єкт
+                                        </a>
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if is_paginated %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="text-muted small">
+                Сторінка {{ page_obj.number }} з {{ page_obj.paginator.num_pages }}
+            </span>
+            <nav aria-label="Навігація сторінками реєстру">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                                Попередня
+                            </a>
+                        </li>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.next_page_number }}">
+                                Наступна
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

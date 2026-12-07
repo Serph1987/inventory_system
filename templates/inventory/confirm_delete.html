@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Підтвердження видалення{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+        <div class="card content-card p-4">
+            <h1 class="h4 fw-bold text-danger mb-3">Підтвердження видалення</h1>
+            <p>
+                Ви дійсно бажаєте видалити {{ entity_label }} <strong>«{{ object }}»</strong>?
+            </p>
+            {% if linked_count > 0 %}
+                <div class="alert alert-warning">
+                    <strong>Увага:</strong> з цим записом пов’язано об’єктів/переміщень:
+                    <strong>{{ linked_count }}</strong>. Система захищає цілісність даних (<code>PROTECT</code>)
+                    і заблокує видалення, доки існують пов’язані записи.
+                </div>
+            {% endif %}
+            <form method="post">
+                {% csrf_token %}
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Скасувати</a>
+                    <button type="submit" class="btn btn-danger">Видалити</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

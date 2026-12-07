@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Керування користувачами{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Користувачі системи</h1>
+        <p class="text-muted small mb-0">Керування обліковими записами, ролями та доступом</p>
+    </div>
+    <a href="{% url 'user_create' %}" class="btn btn-primary">
+        + Додати користувача
+    </a>
+</div>
+
+<div class="card content-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Логін</th>
+                    <th>ПІБ</th>
+                    <th>Email</th>
+                    <th>Роль</th>
+                    <th class="text-center">Закріплено МЦ</th>
+                    <th>Статус</th>
+                    <th class="text-end">Дії</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                    <tr>
+                        <td class="fw-semibold">{{ u.username }}</td>
+                        <td>{{ u.full_name|default:"—" }}</td>
+                        <td>{{ u.email|default:"—" }}</td>
+                        <td>
+                            {% if u.role == 'admin' %}
+                                <span class="badge bg-primary">{{ u.get_role_display }}</span>
+                            {% elif u.role == 'mvo' %}
+                                <span class="badge bg-info text-dark">{{ u.get_role_display }}</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">{{ u.get_role_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">{{ u.assets_count }}</td>
+                        <td>
+                            {% if u.is_active %}
+                                <span class="badge bg-success">Активний</span>
+                            {% else %}
+                                <span class="badge bg-danger">Заблокований</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <a href="{% url 'user_update' u.pk %}" class="btn btn-sm btn-outline-secondary">
+                                    Редагувати
+                                </a>
+                                {% if u.pk != user.pk %}
+                                    <form method="post" action="{% url 'user_toggle_active' u.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        {% if u.is_active %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                Заблокувати
+                                            </button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                                Розблокувати
+                                            </button>
+                                        {% endif %}
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
