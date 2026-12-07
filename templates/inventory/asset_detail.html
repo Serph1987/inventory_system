@@ -15,7 +15,12 @@
     </div>
 
     {% if user.is_admin_role or user.is_mvo_role %}
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            {% if asset.status != 'written_off' %}
+                <a href="{% url 'asset_transfer' asset.pk %}" class="btn btn-primary">
+                    Оформити переміщення
+                </a>
+            {% endif %}
             <a href="{% url 'asset_update' asset.pk %}" class="btn btn-outline-primary">
                 Редагувати картку
             </a>

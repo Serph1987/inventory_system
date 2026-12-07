@@ -54,6 +54,14 @@
                         <a class="nav-link {% if request.resolver_match.url_name == 'asset_list' %}active{% endif %}"
                            href="{% url 'asset_list' %}">Реєстр майна</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'transfer_list' %}active{% endif %}"
+                           href="{% url 'transfer_list' %}">Історія переміщень</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if 'report' in request.resolver_match.url_name %}active{% endif %}"
+                           href="{% url 'inventory_report' %}">Інвентаризаційна відомість</a>
+                    </li>
                     {% if user.is_admin_role %}
                         <li class="nav-item">
                             <a class="nav-link {% if 'assettype' in request.resolver_match.url_name %}active{% endif %}"

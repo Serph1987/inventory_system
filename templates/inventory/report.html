@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Інвентаризаційна відомість{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Аналітична інвентаризаційна відомість</h1>
+        <p class="text-muted small mb-0">
+            Підсумкова кількість та сумарна вартість матеріальних цінностей у розрізі обраного критерію
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'inventory_report_export' %}?{{ export_querystring }}&format=xlsx"
+           class="btn btn-success">
+            Експорт відомості .xlsx
+        </a>
+        <a href="{% url 'inventory_report_export' %}?{{ export_querystring }}&format=csv"
+           class="btn btn-outline-secondary">
+            Експорт відомості .csv
+        </a>
+    </div>
+</div>
+
+<div class="card content-card p-3 mb-4">
+    <form method="get" action="{% url 'inventory_report' %}" class="row g-2 align-items-end">
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="id_group_by" class="form-label small fw-medium mb-1">Групувати за</label>
+            <select name="group_by" id="id_group_by" class="form-select form-select-sm">
+                {% for key, label in groupings.items %}
+                    <option value="{{ key }}" {% if report.group_by == key %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.location.id_for_label }}" class="form-label small fw-medium mb-1">
+                Приміщення
+            </label>
+            {{ filter_form.location }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.asset_type.id_for_label }}" class="form-label small fw-medium mb-1">
+                Тип обладнання
+            </label>
+            {{ filter_form.asset_type }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.status.id_for_label }}" class="form-label small fw-medium mb-1">
+                Статус
+            </label>
+            {{ filter_form.status }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2">
+            <label for="{{ filter_form.owner.id_for_label }}" class="form-label small fw-medium mb-1">
+                МВО
+            </label>
+            {{ filter_form.owner }}
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-2 d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Сформувати</button>
+            <a href="{% url 'inventory_report' %}" class="btn btn-outline-secondary btn-sm" title="Скинути">✕</a>
+        </div>
+    </form>
+</div>
+
+<div class="card content-card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>{{ report.group_label }}</th>
+                    <th class="text-center">Кількість одиниць</th>
+                    <th class="text-end">Сумарна первісна вартість, грн</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report.rows %}
+                    <tr>
+                        <td class="fw-medium">{{ row.label }}</td>
+                        <td class="text-center">{{ row.count }}</td>
+                        <td class="text-end">{{ row.total_price|floatformat:2 }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center py-5 text-muted">
+                            Немає даних для формування відомості за обраними умовами.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            {% if report.rows %}
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td>РАЗОМ</td>
+                        <td class="text-center">{{ report.summary.total_count }}</td>
+                        <td class="text-end">{{ report.summary.total_price|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endblock %}

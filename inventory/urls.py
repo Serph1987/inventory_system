@@ -13,15 +13,29 @@ urlpatterns = [
         views.UserPasswordChangeView.as_view(),
         name='password_change',
     ),
-    # Реєстр та картки матеріальних цінностей (Asset)
+    # Реєстр, експорт, переміщення та картки матеріальних цінностей (Asset)
     path('assets/', views.AssetListView.as_view(), name='asset_list'),
+    path('assets/export/', views.AssetExportView.as_view(), name='asset_export'),
     path('assets/create/', views.AssetCreateView.as_view(), name='asset_create'),
     path('assets/<int:pk>/', views.AssetDetailView.as_view(), name='asset_detail'),
     path('assets/<int:pk>/edit/', views.AssetUpdateView.as_view(), name='asset_update'),
     path(
+        'assets/<int:pk>/transfer/',
+        views.AssetTransferView.as_view(),
+        name='asset_transfer',
+    ),
+    path(
         'assets/<int:pk>/write-off/',
         views.AssetWriteOffView.as_view(),
         name='asset_write_off',
+    ),
+    # Історія переміщень та інвентаризаційна відомість
+    path('transfers/', views.TransferHistoryListView.as_view(), name='transfer_list'),
+    path('reports/', views.InventoryReportView.as_view(), name='inventory_report'),
+    path(
+        'reports/export/',
+        views.InventoryReportExportView.as_view(),
+        name='inventory_report_export',
     ),
     # Довідник типів обладнання (AssetType — тільки admin)
     path('asset-types/', views.AssetTypeListView.as_view(), name='assettype_list'),

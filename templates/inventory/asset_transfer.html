@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Переміщення {{ asset.inv_no }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card content-card p-4">
+            <h1 class="h4 fw-bold mb-3">Оформлення переміщення майна</h1>
+
+            <div class="bg-light rounded p-3 mb-4 border">
+                <div class="fw-semibold">[{{ asset.inv_no }}] {{ asset.name }}</div>
+                <div class="small text-muted mt-1">
+                    Поточне розташування:
+                    <strong class="text-dark">
+                        Каб. {{ asset.location.room }} — {{ asset.location.department }}
+                    </strong>
+                </div>
+                <div class="small text-muted">
+                    Поточний статус:
+                    <strong>{{ asset.get_status_display }}</strong>
+                </div>
+            </div>
+
+            {% if asset.status == 'written_off' %}
+                <div class="alert alert-warning">
+                    Ця матеріальна цінність має статус <strong>«Списано»</strong> — переміщення списаних об’єктів заборонено.
+                </div>
+            {% endif %}
+
+            <form method="post">
+                {% csrf_token %}
+                {% include "inventory/includes/form_fields.html" %}
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-outline-secondary">
+                        Скасувати
+                    </a>
+                    <button type="submit" class="btn btn-primary">
+                        Підтвердити переміщення
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

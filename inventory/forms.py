@@ -256,3 +256,97 @@ class AssetForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_serial_no(self):
         return self.cleaned_data.get('serial_no', '').strip()
+
+
+class TransferForm(BootstrapFormMixin, forms.Form):
+    """Форма оформлення переміщення матеріальної цінності між приміщеннями (TC-14, TC-15)."""
+
+    to_location = forms.ModelChoiceField(
+        label='Нове приміщення (куди перемістити)',
+        queryset=Location.objects.none(),
+        empty_label='— Оберіть приміщення призначення —',
+    )
+    note = forms.CharField(
+        label='Підстава / примітка переміщення',
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                'rows': 3,
+                'placeholder': 'Наприклад: Службова записка № 18 або акт передачі',
+            }
+        ),
+    )
+
+    def __init__(self, *args, asset: Asset, **kwargs):
+        self.asset = asset
+        super().__init__(*args, **kwargs)
+        self.fields['to_location'].queryset = Location.objects.order_by(
+            'department', 'room'
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.asset.status == Asset.Status.WRITTEN_OFF:
+            raise forms.ValidationError(
+                'Неможливо перемістити списану матеріальну цінність.'
+            )
+
+        to_location = cleaned_data.get('to_location')
+        if to_location and to_location.pk == self.asset.location_id:
+            self.add_error(
+                'to_location',
+                'Неможливо перемістити об’єкт у той самий кабінет.',
+            )
+        return cleaned_data
+
+
+class AssetFilterForm(forms.Form):
+    """Форма пошуку та багатокритеріальної фільтрації реєстру майна (TC-17, TC-18)."""
+
+    q = forms.CharField(
+        label='Пошук',
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                'class': 'form-control form-control-sm',
+                'placeholder': 'Інв. №, назва або серійний №...',
+            }
+        ),
+    )
+    location = forms.ModelChoiceField(
+        label='Приміщення',
+        queryset=Location.objects.none(),
+        required=False,
+        empty_label='Усі приміщення',
+        widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
+    )
+    asset_type = forms.ModelChoiceField(
+        label='Тип обладнання',
+        queryset=AssetType.objects.none(),
+        required=False,
+        empty_label='Усі типи обладнання',
+        widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
+    )
+    status = forms.ChoiceField(
+        label='Статус',
+        choices=[('', 'Усі статуси'), *Asset.Status.choices],
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
+    )
+    owner = forms.ModelChoiceField(
+        label='Відповідальна особа (МВО)',
+        queryset=User.objects.none(),
+        required=False,
+        empty_label='Усі відповідальні особи',
+        widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['location'].queryset = Location.objects.order_by(
+            'department', 'room'
+        )
+        self.fields['asset_type'].queryset = AssetType.objects.order_by('name')
+        self.fields['owner'].queryset = User.objects.order_by(
+            'full_name', 'username'
+        )

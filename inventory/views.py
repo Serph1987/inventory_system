@@ -1,6 +1,9 @@
+import re
+
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
-from django.db.models import Count, ProtectedError
+from django.db.models import Count, ProtectedError, Q, Sum
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -14,9 +17,11 @@ from django.views.generic import (
 )
 
 from .forms import (
+    AssetFilterForm,
     AssetForm,
     AssetTypeForm,
     LocationForm,
+    TransferForm,
     UserCreateForm,
     UserLoginForm,
     UserPasswordChangeForm,
@@ -27,7 +32,17 @@ from .mixins import (
     AnyRoleRequiredMixin,
     StaffWriteRequiredMixin,
 )
-from .models import Asset, AssetType, Location, User
+from .models import Asset, AssetType, Location, TransferHistory, User
+from .services import (
+    REPORT_GROUPINGS,
+    build_inventory_report,
+    export_assets_csv,
+    export_assets_xlsx,
+    export_report_csv,
+    export_report_xlsx,
+    filter_assets_queryset,
+    perform_asset_transfer,
+)
 
 
 # ============================================================================
@@ -299,21 +314,28 @@ class AssetListView(AnyRoleRequiredMixin, ListView):
     paginate_by = 50
 
     def get_queryset(self):
-        return Asset.objects.select_related(
+        base_qs = Asset.objects.select_related(
             'asset_type', 'location', 'owner'
         ).order_by('inv_no')
+        return filter_assets_queryset(base_qs, self.request.GET)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        all_assets = Asset.objects.all()
-        context['stats'] = {
-            'total': all_assets.count(),
-            'in_use': all_assets.filter(status=Asset.Status.IN_USE).count(),
-            'in_repair': all_assets.filter(status=Asset.Status.IN_REPAIR).count(),
-            'written_off': all_assets.filter(
-                status=Asset.Status.WRITTEN_OFF
-            ).count(),
-        }
+        context['stats'] = Asset.objects.aggregate(
+            total=Count('id'),
+            in_use=Count('id', filter=Q(status=Asset.Status.IN_USE)),
+            in_repair=Count('id', filter=Q(status=Asset.Status.IN_REPAIR)),
+            written_off=Count('id', filter=Q(status=Asset.Status.WRITTEN_OFF)),
+        )
+        context['filter_form'] = AssetFilterForm(self.request.GET or None)
+
+        query_params = self.request.GET.copy()
+        query_params.pop('page', None)
+        context['filter_querystring'] = query_params.urlencode()
+        context['has_active_filters'] = any(
+            (self.request.GET.get(k) or '').strip()
+            for k in ('q', 'location', 'asset_type', 'status', 'owner')
+        )
         return context
 
 
@@ -405,3 +427,138 @@ class AssetWriteOffView(StaffWriteRequiredMixin, View):
             f'Матеріальну цінність «{asset}» переведено у статус «Списано». Запис та історію збережено.',
         )
         return redirect('asset_detail', pk=asset.pk)
+
+
+# ============================================================================
+# Переміщення між приміщеннями та журнал історії (TC-14, TC-15, TC-16)
+# ============================================================================
+
+
+class AssetTransferView(StaffWriteRequiredMixin, View):
+    """Оформлення переміщення матеріальної цінності в інший кабінет."""
+
+    template_name = 'inventory/asset_transfer.html'
+
+    def _get_asset(self, pk):
+        return get_object_or_404(
+            Asset.objects.select_related('asset_type', 'location', 'owner'),
+            pk=pk,
+        )
+
+    def get(self, request, pk):
+        asset = self._get_asset(pk)
+        form = TransferForm(asset=asset)
+        return render(
+            request,
+            self.template_name,
+            {'asset': asset, 'form': form},
+        )
+
+    def post(self, request, pk):
+        asset = self._get_asset(pk)
+        form = TransferForm(request.POST, asset=asset)
+        if form.is_valid():
+            transfer = perform_asset_transfer(
+                asset=asset,
+                to_location=form.cleaned_data['to_location'],
+                moved_by=request.user,
+                note=form.cleaned_data.get('note', ''),
+            )
+            messages.success(
+                request,
+                f'Об’єкт «{asset}» переміщено з каб. {transfer.from_location.room} '
+                f'до каб. {transfer.to_location.room}. Запис додано в історію.',
+            )
+            return redirect('asset_detail', pk=asset.pk)
+
+        return render(
+            request,
+            self.template_name,
+            {'asset': asset, 'form': form},
+        )
+
+
+class TransferHistoryListView(AnyRoleRequiredMixin, ListView):
+    """Загальний журнал історії переміщень (доступний усім ролям)."""
+
+    model = TransferHistory
+    template_name = 'inventory/transfer_list.html'
+    context_object_name = 'transfers'
+    paginate_by = 50
+
+    def get_queryset(self):
+        qs = TransferHistory.objects.select_related(
+            'asset', 'from_location', 'to_location', 'moved_by'
+        ).order_by('-moved_at', '-id')
+        q = (self.request.GET.get('q') or '').strip()
+        if q:
+            pattern = re.escape(q)
+            qs = qs.filter(
+                Q(asset__inv_no__iregex=pattern)
+                | Q(asset__name__iregex=pattern)
+                | Q(note__iregex=pattern)
+            )
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['search_query'] = (self.request.GET.get('q') or '').strip()
+        return context
+
+
+# ============================================================================
+# Інвентаризаційна відомість та експорт у XLSX / CSV (TC-19, TC-20)
+# ============================================================================
+
+
+class AssetExportView(AnyRoleRequiredMixin, View):
+    """Експорт відфільтрованого реєстру матеріальних цінностей у XLSX або CSV."""
+
+    def get(self, request):
+        base_qs = Asset.objects.select_related(
+            'asset_type', 'location', 'owner'
+        ).order_by('inv_no')
+        filtered_qs = filter_assets_queryset(base_qs, request.GET)
+        export_format = (request.GET.get('format') or 'xlsx').lower()
+        if export_format == 'csv':
+            return export_assets_csv(filtered_qs)
+        return export_assets_xlsx(filtered_qs)
+
+
+class InventoryReportView(AnyRoleRequiredMixin, View):
+    """Аналітична інвентаризаційна відомість у розрізі кабінетів, типів або статусів."""
+
+    template_name = 'inventory/report.html'
+
+    def get(self, request):
+        group_by = (request.GET.get('group_by') or 'location').strip()
+        if group_by not in REPORT_GROUPINGS:
+            group_by = 'location'
+
+        filtered_qs = filter_assets_queryset(Asset.objects.all(), request.GET)
+        report_data = build_inventory_report(filtered_qs, group_by=group_by)
+
+        query_params = request.GET.copy()
+        query_params['group_by'] = group_by
+
+        context = {
+            'report': report_data,
+            'groupings': REPORT_GROUPINGS,
+            'filter_form': AssetFilterForm(request.GET or None),
+            'export_querystring': query_params.urlencode(),
+        }
+        return render(request, self.template_name, context)
+
+
+class InventoryReportExportView(AnyRoleRequiredMixin, View):
+    """Експорт аналітичної інвентаризаційної відомості у XLSX або CSV."""
+
+    def get(self, request):
+        group_by = (request.GET.get('group_by') or 'location').strip()
+        filtered_qs = filter_assets_queryset(Asset.objects.all(), request.GET)
+        report_data = build_inventory_report(filtered_qs, group_by=group_by)
+
+        export_format = (request.GET.get('format') or 'xlsx').lower()
+        if export_format == 'csv':
+            return export_report_csv(report_data)
+        return export_report_xlsx(report_data)
