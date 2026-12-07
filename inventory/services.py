@@ -16,6 +16,17 @@ from openpyxl.utils import get_column_letter
 from .models import Asset, Location, TransferHistory, User
 
 
+_FORMULA_PREFIXES = ('=', '+', '-', '@', '\t', '\r')
+
+
+def sanitize_spreadsheet_cell(value) -> str:
+    """Захищає текстові комірки CSV/XLSX від виконання формул у табличних процесорах (CWE-1236)."""
+    text = '' if value is None else str(value)
+    if text and text.lstrip().startswith(_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
+
+
 def perform_asset_transfer(
     *,
     asset: Asset,
@@ -25,9 +36,14 @@ def perform_asset_transfer(
 ) -> TransferHistory:
     """Атомарно оформлює переміщення матеріальної цінності в нове приміщення."""
     with transaction.atomic():
+        locked_asset = (
+            Asset.objects.select_for_update()
+            .select_related('location')
+            .get(pk=asset.pk)
+        )
         transfer = TransferHistory(
-            asset=asset,
-            from_location=asset.location,
+            asset=locked_asset,
+            from_location=locked_asset.location,
             to_location=to_location,
             moved_by=moved_by,
             note=note.strip(),
@@ -35,8 +51,9 @@ def perform_asset_transfer(
         transfer.full_clean()
         transfer.save()
 
+        locked_asset.location = to_location
+        locked_asset.save(update_fields=['location'])
         asset.location = to_location
-        asset.save(update_fields=['location'])
         return transfer
 
 
@@ -241,17 +258,19 @@ def export_assets_csv(queryset: QuerySet) -> HttpResponse:
         total_price += asset.price
         writer.writerow(
             [
-                asset.inv_no,
-                asset.name,
-                asset.serial_no,
-                asset.asset_type.name,
-                asset.location.room,
-                asset.location.department,
-                asset.owner.full_name or asset.owner.username,
+                sanitize_spreadsheet_cell(asset.inv_no),
+                sanitize_spreadsheet_cell(asset.name),
+                sanitize_spreadsheet_cell(asset.serial_no),
+                sanitize_spreadsheet_cell(asset.asset_type.name),
+                sanitize_spreadsheet_cell(asset.location.room),
+                sanitize_spreadsheet_cell(asset.location.department),
+                sanitize_spreadsheet_cell(
+                    asset.owner.full_name or asset.owner.username
+                ),
                 asset.get_status_display(),
                 f'{asset.price:.2f}',
                 asset.commissioned_at.strftime('%d.%m.%Y'),
-                asset.note,
+                sanitize_spreadsheet_cell(asset.note),
             ]
         )
 
@@ -302,17 +321,19 @@ def export_assets_xlsx(queryset: QuerySet) -> HttpResponse:
         total_price += asset.price
         ws.append(
             [
-                asset.inv_no,
-                asset.name,
-                asset.serial_no,
-                asset.asset_type.name,
-                asset.location.room,
-                asset.location.department,
-                asset.owner.full_name or asset.owner.username,
+                sanitize_spreadsheet_cell(asset.inv_no),
+                sanitize_spreadsheet_cell(asset.name),
+                sanitize_spreadsheet_cell(asset.serial_no),
+                sanitize_spreadsheet_cell(asset.asset_type.name),
+                sanitize_spreadsheet_cell(asset.location.room),
+                sanitize_spreadsheet_cell(asset.location.department),
+                sanitize_spreadsheet_cell(
+                    asset.owner.full_name or asset.owner.username
+                ),
                 asset.get_status_display(),
                 float(asset.price),
                 asset.commissioned_at.strftime('%d.%m.%Y'),
-                asset.note,
+                sanitize_spreadsheet_cell(asset.note),
             ]
         )
 
@@ -364,7 +385,7 @@ def export_report_csv(report_data: dict) -> HttpResponse:
     for row in report_data['rows']:
         writer.writerow(
             [
-                row['label'],
+                sanitize_spreadsheet_cell(row['label']),
                 row['count'],
                 f"{row['total_price']:.2f}",
             ]
@@ -396,7 +417,7 @@ def export_report_xlsx(report_data: dict) -> HttpResponse:
     for row in report_data['rows']:
         ws.append(
             [
-                row['label'],
+                sanitize_spreadsheet_cell(row['label']),
                 row['count'],
                 float(row['total_price']),
             ]
