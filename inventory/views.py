@@ -2,8 +2,8 @@ import re
 
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
-from django.db.models import Count, ProtectedError, Q, Sum
-from django.db.models.functions import Coalesce
+from django.core.exceptions import ValidationError
+from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -116,7 +116,7 @@ class UserUpdateView(AdminRequiredMixin, UpdateView):
                     'Ви не можете деактивувати власний обліковий запис.',
                 )
                 return self.form_invalid(form)
-            if target_user.role != User.Role.ADMIN and not target_user.is_superuser:
+            if target_user.role != User.Role.ADMIN:
                 form.add_error(
                     'role',
                     'Ви не можете зняти роль Адміністратора з власного облікового запису.',
@@ -458,18 +458,25 @@ class AssetTransferView(StaffWriteRequiredMixin, View):
         asset = self._get_asset(pk)
         form = TransferForm(request.POST, asset=asset)
         if form.is_valid():
-            transfer = perform_asset_transfer(
-                asset=asset,
-                to_location=form.cleaned_data['to_location'],
-                moved_by=request.user,
-                note=form.cleaned_data.get('note', ''),
-            )
-            messages.success(
-                request,
-                f'Об’єкт «{asset}» переміщено з каб. {transfer.from_location.room} '
-                f'до каб. {transfer.to_location.room}. Запис додано в історію.',
-            )
-            return redirect('asset_detail', pk=asset.pk)
+            try:
+                transfer = perform_asset_transfer(
+                    asset=asset,
+                    to_location=form.cleaned_data['to_location'],
+                    moved_by=request.user,
+                    note=form.cleaned_data.get('note', ''),
+                )
+            except ValidationError as exc:
+                for field_name, messages_list in exc.message_dict.items():
+                    target_field = field_name if field_name in form.fields else None
+                    for msg in messages_list:
+                        form.add_error(target_field, msg)
+            else:
+                messages.success(
+                    request,
+                    f'Об’єкт «{asset}» переміщено з каб. {transfer.from_location.room} '
+                    f'до каб. {transfer.to_location.room}. Запис додано в історію.',
+                )
+                return redirect('asset_detail', pk=asset.pk)
 
         return render(
             request,

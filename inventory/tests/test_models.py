@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db.models import ProtectedError
 from django.utils import timezone
 
@@ -143,3 +144,11 @@ class TestInventoryModels:
         with pytest.raises(ValidationError) as exc_wo:
             written_off_transfer.full_clean()
         assert 'asset' in exc_wo.value.message_dict
+
+    def test_seed_demo_command_is_idempotent(self):
+        call_command('seed_demo', '--password', 'TestDemoPass123!')
+        call_command('seed_demo', '--password', 'TestDemoPass123!')
+        assert User.objects.filter(
+            username__in=['admin_demo', 'mvo_demo', 'auditor_demo']
+        ).count() == 3
+        assert Asset.objects.filter(inv_no='INV-2026-0001').exists()

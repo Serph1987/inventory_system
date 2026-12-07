@@ -112,6 +112,13 @@ class UserCreateForm(BootstrapFormMixin, UserCreationForm):
             'is_active': 'Активний обліковий запис',
         }
 
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.is_staff = user.role == User.Role.ADMIN
+        if commit:
+            user.save()
+        return user
+
 
 class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
     """Форма редагування та блокування користувача адміністратором."""
@@ -152,6 +159,11 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
 
     def save(self, commit=True):
         user = super().save(commit=False)
+        if user.role == User.Role.ADMIN:
+            user.is_staff = True
+        else:
+            user.is_staff = False
+            user.is_superuser = False
         new_password = self.cleaned_data.get('new_password')
         if new_password:
             user.set_password(new_password)
@@ -247,6 +259,11 @@ class AssetForm(BootstrapFormMixin, forms.ModelForm):
         self.fields['owner'].queryset = User.objects.filter(owner_filter).order_by(
             'full_name', 'username'
         )
+        if self.instance and self.instance.pk:
+            self.fields['location'].disabled = True
+            self.fields['location'].help_text = (
+                'Зміна кабінету виконується через «Оформити переміщення» для збереження історії.'
+            )
 
     def clean_inv_no(self):
         return self.cleaned_data['inv_no'].strip()

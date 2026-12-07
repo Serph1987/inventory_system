@@ -198,12 +198,11 @@ class TestDirectoriesAndAssetCrud:
         assert free_resp.status_code == 200
         assert not Location.objects.filter(pk=directories['room_202'].pk).exists()
 
-    def test_tc08_tc09_tc10_mvo_asset_lifecycle(self, client, users, directories):
-        """TC-08, TC-09, TC-10: МВО створює, редагує статус у ремонт та списує Asset без видалення з БД."""
+    def test_tc08_mvo_creates_valid_asset(self, client, users, directories):
+        """TC-08: МВО створює Asset із валідними даними -> запис додано до БД і реєстру."""
         client.force_login(users['mvo'])
         today_str = timezone.localdate().isoformat()
 
-        # TC-08: Створення
         create_resp = client.post(
             reverse('asset_create'),
             {
@@ -221,19 +220,26 @@ class TestDirectoriesAndAssetCrud:
             follow=True,
         )
         assert create_resp.status_code == 200
-        asset = Asset.objects.get(inv_no='INV-2026-08')
+        assert Asset.objects.filter(inv_no='INV-2026-08').exists()
         assert 'INV-2026-08' in create_resp.content.decode('utf-8')
 
-        # Додамо запис історії переміщень, щоб перевірити його збереження при списанні
-        TransferHistory.objects.create(
-            asset=asset,
-            from_location=directories['room_101'],
-            to_location=directories['room_202'],
-            moved_by=users['mvo'],
-            note='Переміщено до бухгалтерії',
+    def test_tc09_mvo_edits_asset_status_to_in_repair(
+        self, client, users, directories
+    ):
+        """TC-09: МВО редагує Asset (in_use -> in_repair) -> статус оновлено в БД і картці."""
+        today_str = timezone.localdate().isoformat()
+        asset = Asset.objects.create(
+            inv_no='INV-2026-09',
+            serial_no='SN-LENOVO-09',
+            name='Ноутбук Lenovo Yoga',
+            asset_type=directories['pc_type'],
+            location=directories['room_101'],
+            owner=users['mvo'],
+            status=Asset.Status.IN_USE,
+            price=Decimal('31000.00'),
         )
+        client.force_login(users['mvo'])
 
-        # TC-09: Редагування in_use -> in_repair
         edit_resp = client.post(
             reverse('asset_update', args=[asset.pk]),
             {
@@ -241,10 +247,10 @@ class TestDirectoriesAndAssetCrud:
                 'serial_no': asset.serial_no,
                 'name': asset.name,
                 'asset_type': directories['pc_type'].pk,
-                'location': directories['room_202'].pk,
+                'location': directories['room_101'].pk,
                 'owner': users['mvo'].pk,
                 'status': Asset.Status.IN_REPAIR,
-                'price': '34500.00',
+                'price': '31000.00',
                 'commissioned_at': today_str,
                 'note': 'Передано в сервісний центр',
             },
@@ -255,7 +261,29 @@ class TestDirectoriesAndAssetCrud:
         assert asset.status == Asset.Status.IN_REPAIR
         assert 'У ремонті' in edit_resp.content.decode('utf-8')
 
-        # TC-10: Списання (written_off) зі збереженням запису та історії
+    def test_tc10_mvo_writes_off_asset_preserving_record_and_history(
+        self, client, users, directories
+    ):
+        """TC-10: МВО списує Asset (written_off) -> статус змінено, запис і історія збережені."""
+        asset = Asset.objects.create(
+            inv_no='INV-2026-10',
+            serial_no='SN-HP-10',
+            name='Принтер HP LaserJet',
+            asset_type=directories['pc_type'],
+            location=directories['room_202'],
+            owner=users['mvo'],
+            status=Asset.Status.IN_USE,
+            price=Decimal('14000.00'),
+        )
+        TransferHistory.objects.create(
+            asset=asset,
+            from_location=directories['room_101'],
+            to_location=directories['room_202'],
+            moved_by=users['mvo'],
+            note='Переміщено до бухгалтерії',
+        )
+        client.force_login(users['mvo'])
+
         wo_resp = client.post(
             reverse('asset_write_off', args=[asset.pk]),
             {'reason': 'Акт списання № 5'},
